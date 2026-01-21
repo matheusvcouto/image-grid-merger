@@ -4,6 +4,8 @@
 *.jpeg
 *.webp
 *.zip
+.DS_Store
+*-ignore*
 # Python-generated files
 __pycache__/
 *.py[oc]

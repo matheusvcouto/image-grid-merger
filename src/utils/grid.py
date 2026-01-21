@@ -1,220 +1,231 @@
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Union
 from PIL import Image
+import math
+
+# Constants
+A4_DIMENSIONS = (2480, 3508) # 300 DPI approx
+SQUARE_DIMENSIONS = (3000, 3000)
 
 def load_image(path: Path) -> Image.Image:
     """Loads an image from a path."""
     return Image.open(path)
 
-def process_image(img: Image.Image, cell_size: Tuple[int, int], background_color: Tuple[int, int, int, int] = (255, 255, 255, 255)) -> Image.Image:
+def calculate_optimal_grid(n: int, container_aspect: float = 1.0) -> Tuple[int, int]:
     """
-    Resizes an image to fit within the cell_size while preserving aspect ratio.
-    The result is centered on a background of the specified color.
+    Calculates rows and cols for N images to fit in a container.
+    Simple heuristic: try to make cells roughly square or fit container.
     """
-    # Create the base background
-    background = Image.new("RGBA", cell_size, background_color)
+    if n == 0: return 1, 1
     
-    # Calculate scale to fit
-    img_ratio = img.width / img.height
-    cell_wide, cell_high = cell_size
-    cell_ratio = cell_wide / cell_high
+    # Start with sqrt
+    cols = math.ceil(math.sqrt(n * container_aspect))
+    rows = math.ceil(n / cols)
     
-    if img_ratio > cell_ratio:
-        # Image is wider than cell (relative to aspect ratios)
-        # Fit to width
-        new_width = cell_wide
-        new_height = int(cell_wide / img_ratio)
-    else:
-        # Image is taller than cell
-        # Fit to height
-        new_height = cell_high
-        new_width = int(cell_high * img_ratio)
+    # Adjust if empty slots are too many?
+    # For now, simple sqrt approach
+    # If container is tall (Aspect < 1, like A4), we expect more rows than cols.
+    
+    if container_aspect < 1: # Tall
+        rows = math.ceil(math.sqrt(n / container_aspect))
+        cols = math.ceil(n / rows)
         
-    resized_img = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
+    return rows, cols
+
+def process_image(
+    img: Image.Image, 
+    cell_w: int, 
+    cell_h: int, 
+    padding: int,
+    bg_color: Tuple[int, int, int, int]
+) -> Image.Image:
+    """
+    Resizes image to fit into (cell_w, cell_h) minus padding.
+    """
+    # Available space for image
+    avail_w = max(1, cell_w - 2 * padding)
+    avail_h = max(1, cell_h - 2 * padding)
     
-    # Center the image
-    x_offset = (cell_wide - new_width) // 2
-    y_offset = (cell_high - new_height) // 2
+    # Scale aspect
+    img_ratio = img.width / img.height
+    avail_ratio = avail_w / avail_h
     
-    background.paste(resized_img, (x_offset, y_offset))
-    return background
+    if img_ratio > avail_ratio:
+        # Fit to width
+        new_w = avail_w
+        new_h = int(avail_w / img_ratio)
+    else:
+        # Fit to height
+        new_h = avail_h
+        new_w = int(avail_h * img_ratio)
+        
+    resized = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    
+    # Create background cell
+    # Note: If bg is transparent/white, the cell itself matches that.
+    cell = Image.new("RGBA", (cell_w, cell_h), bg_color)
+    
+    # Center
+    x = padding + (avail_w - new_w) // 2
+    y = padding + (avail_h - new_h) // 2
+    
+    cell.paste(resized, (x, y))
+    return cell
 
 def is_wide_image(img: Image.Image, threshold_ratio: float = 1.5) -> bool:
-    """Determines if an image should count as 'wide' (taking 2 slots)."""
     return (img.width / img.height) > threshold_ratio
-
-def create_grid(
-    images_paths: List[Path],
-    output_path: Path,
-    grid_size: int = 3, # 3x3
-    cell_pixel_size: int = 1000,
-    background_color: Tuple[int, int, int, int] = (255, 255, 255, 255)
-) -> None:
-    """
-    Creates validation logic and draws the grid.
-    Note: The actual orchestration of 'which images go into which grid file' 
-    needs to happen before this function or be handled carefully here, 
-    but for simplicity, this function assumes it receives a list of images 
-    that SHOULD fit into one grid (or will be rendered until space runs out).
-    
-    However, the requirement says "if 13 images... output 2 images".
-    So we ideally need a higher level function that chunks the images.
-    
-    Let's make this function specifically Render *one* grid file from a list of images.
-    It returns the number of images consumed.
-    """
-    raise NotImplementedError("Use generate_grids_from_images instead.")
 
 def generate_grids(
     image_paths: List[Path],
     output_dir: Path,
-    grid_n: int = 3,
-    cell_pixel_size: int = 1000
+    rows: int = 3,
+    cols: int = 3,
+    target_per_page: int = 0, # If > 0, overrides rows/cols calculation
+    output_size: str = "square", # "square", "a4"
+    padding: int = 0,
+    bg_color_str: str = "white"
 ) -> List[Path]:
-    """
-    Takes a list of all images, chunks them into grids, and saves them.
-    Handles 'wide' images taking 2 slots.
-    """
+    
+    # Resolve Colors
+    if bg_color_str == "transparent":
+        bg_color = (255, 255, 255, 0)
+    else:
+        bg_color = (255, 255, 255, 255) # White
+        
+    # Resolve Dimensions
+    if output_size.lower() == "a4":
+        canvas_w, canvas_h = A4_DIMENSIONS
+    else:
+        canvas_w, canvas_h = SQUARE_DIMENSIONS
+        
+    canvas_aspect = canvas_w / canvas_h
+        
     generated_files = []
     
-    # Grid config
-    slots_per_grid = grid_n * grid_n
-    grid_width = grid_n * cell_pixel_size
-    grid_height = grid_n * cell_pixel_size
+    # Logic: 
+    # If target_per_page is set, we chunk images by that amount. 
+    # For each chunk, we calculate rows/cols.
+    # If rows/cols are fixed, we just fill.
     
-    current_image_idx = 0
+    current_idx = 0
     grid_count = 1
     
-    while current_image_idx < len(image_paths):
-        # Create a new grid canvas
-        grid_image = Image.new("RGBA", (grid_width, grid_height), (255, 255, 255, 0))
-        
-        # We need to fill 'slots_per_grid' slots.
-        # Wide images take 2 slots.
-        
-        # We track current slot position (row, col)
-        # 0,0  0,1  0,2
-        # 1,0  1,1  1,2
-        # ...
-        
-        slots_filled = 0
-        grid_images_processed = 0 # Images put in THIS grid
-        
-        # We also need a way to track occupied slots if we want to get fancy with packing,
-        # but the prompt implies simple sequential filling. 
-        # "juntalas uma do lado da outra e abaixo da outra"
-        
-        # Let's use a linear slot index 0..(slots_per_grid-1)
-        # Row = index // grid_n
-        # Col = index % grid_n
-        
-        # NOTE: If we are at the end of a row (col == grid_n - 1) and have a wide image,
-        # we can't fit it there if it needs 2 slots. 
-        # Strategy: Skip the last slot? Or shrink it? 
-        # Prompt says "nao deve desajustar a imagem".
-        # Let's say we skip to the next row if it doesn't fit? 
-        # "deve ter um modo de resolver ou contabilizar como 2"
-        
-        # Let's try to fit sequentially.
-        
-        layout_map = [False] * slots_per_grid # False = empty, True = filled
-        
-        # We iterate through slots, trying to fill them with the next available image
-        # Actually better: iterate through images and try to place them in the first available slot.
-        
-        # Since we need to know WHICH images went into this grid to advance the main index properly,
-        # let's iterate relative to current_image_idx.
-        
-        temp_idx = current_image_idx
-        
-        for slot_idx in range(slots_per_grid):
-             # If this slot is already filled (e.g. by a previous wide image), skip it
-            if layout_map[slot_idx]:
-                continue
+    while current_idx < len(image_paths):
+        # Determine batch size
+        if target_per_page > 0:
+            batch_size = target_per_page
+            # Calculate optimal Grid for THIS batch (or full batch size)
+            # Actually, if we have 13 images and target=10.
+            # Batch 1: 10 images. 
+            # We calculate grid for 10.
+            # Batch 2: 3 images.
+            # Do we use same grid (10 slots) with empty space? Or fit to 3?
+            # User probably wants consistent valid slots? 
+            # "automatico com base na quantidade de imagems que eu quero na foto"
+            # Implies strictly X images per photo. 
+            # The last photo might have fewer.
             
-            if temp_idx >= len(image_paths):
-                break
-                
-            img_path = image_paths[temp_idx]
+            # Let's fix the grid dimensions based on target_per_page.
+            g_rows, g_cols = calculate_optimal_grid(target_per_page, canvas_aspect)
+        else:
+            # Fixed grid
+            g_rows, g_cols = rows, cols
+            batch_size = g_rows * g_cols # Max slots (assuming no wide images taking doubles)
+            
+            # NOTE: If we have wide images, "batch_size" is not strictly valid because wide takes 2.
+            # So we can't pre-slice the list easily.
+            # We must fill until full.
+            
+        # Create Canvas
+        grid_img = Image.new("RGBA", (canvas_w, canvas_h), bg_color)
+        
+        # Cell dimensions
+        cell_w = canvas_w // g_cols
+        cell_h = canvas_h // g_rows
+        
+        # Fill logic
+        slots = g_rows * g_cols
+        layout_map = [False] * slots
+        
+        # We process until grid is full OR no more images
+        
+        temp_idx = current_idx
+        
+        for slot_i in range(slots):
+            if layout_map[slot_i]: continue
+            if temp_idx >= len(image_paths): break
+            
+            p = image_paths[temp_idx]
             try:
-                img = load_image(img_path)
-            except Exception as e:
-                print(f"Error loading {img_path}: {e}")
+                img = load_image(p)
+            except: 
                 temp_idx += 1
                 continue
-
-            row = slot_idx // grid_n
-            col = slot_idx % grid_n
+                
+            r = slot_i // g_cols
+            c = slot_i % g_cols
             
-            is_wide = is_wide_image(img)
+            # Wide logic
+            wide = is_wide_image(img)
             
-            # Check if it fits (wide needs 2 slots, checking boundary)
-            if is_wide:
-                # Needs this slot AND the next one to the right
-                # Check if we are at the right edge
-                if col + 1 >= grid_n:
-                    # Cannot fit wide image at end of row.
-                    # Option A: Leave this slot empty and try next row (next slot iteration will handle it)
-                    # Option B: Force it in 1 slot (breaks requirement "contabilizar como 2")
-                    # Option C: Move to next row immediately?
-                    
-                    # Implementation: Mark current slot as empty (skipped).
-                    # But we are in a loop over slots. 
-                    # If we skip this slot, we just 'continue'. Ideally we put a different image here?
-                    # The prompt implies simple ordering "sequencial". Reordering might be confusing.
-                    # Simple approach: Leave empty, try to place this same image in the next slot (which will be start of next row).
-                    # BUT, "next slot" might be far away if we just 'continue'.
-                    
-                    # Let's just say: If it doesn't fit, we skip this slot (leave blank) 
-                    # and TRY AGAIN with the SAME image at the next slot.
-                    # So we do NOT increment temp_idx.
+            if wide:
+                # Check fit
+                if c + 1 >= g_cols:
+                    # End of row, can't fit. Skip slot.
+                    continue
+                if layout_map[slot_i + 1]:
+                    # Next slot occupied?
                     continue
                 
-                # Check if the next slot is available (not filled by some weird previous logic, unlikely here but good practice)
-                if layout_map[slot_idx + 1]:
-                    # Should not happen in sequential filling
-                    continue
+                # Fit across 2 slots
+                # Total width = 2*cell_w. Height = cell_h.
+                # We treat it as one large cell.
+                # NOTE: Padding logic applies to the merged cell? Yes.
                 
-                # Verify we can fit it
-                # Logic: Place image across slot_idx and slot_idx + 1
+                # Check if we should allow spanning? 
+                # If target_per_page was used, maybe user expects exactly X images?
+                # If wide takes 2 slots, we end up with X-1 images.
+                # "contabilizar como 2".
+                # OK, so it counts as 2 slots.
                 
-                # Dimensions for 2 slots
-                # We want the image to span 2 cells width.
-                # Total width = 2 * cell_pixel_size. Height = 1 * cell_pixel_size.
+                merged_w = cell_w * 2
+                merged_h = cell_h
                 
-                # Render
-                # We need to process the image to fit into (2*cell_size, cell_size)
-                processed_img = process_image(img, (cell_pixel_size * 2, cell_pixel_size))
+                processed = process_image(img, merged_w, merged_h, padding, bg_color)
                 
-                x_pos = col * cell_pixel_size
-                y_pos = row * cell_pixel_size
+                x = c * cell_w
+                y = r * cell_h
+                grid_img.paste(processed, (x, y), mask=processed if processed.mode=="RGBA" else None)
                 
-                grid_image.paste(processed_img, (x_pos, y_pos), mask=processed_img if processed_img.mode == "RGBA" else None)
-                
-                layout_map[slot_idx] = True
-                layout_map[slot_idx + 1] = True
+                layout_map[slot_i] = True
+                layout_map[slot_i+1] = True
                 temp_idx += 1
                 
             else:
-                # Normal image
-                processed_img = process_image(img, (cell_pixel_size, cell_pixel_size))
+                # Normal
+                processed = process_image(img, cell_w, cell_h, padding, bg_color)
+                x = c * cell_w
+                y = r * cell_h
+                grid_img.paste(processed, (x, y), mask=processed if processed.mode=="RGBA" else None)
                 
-                x_pos = col * cell_pixel_size
-                y_pos = row * cell_pixel_size
-                
-                grid_image.paste(processed_img, (x_pos, y_pos), mask=processed_img if processed_img.mode == "RGBA" else None)
-                
-                layout_map[slot_idx] = True
+                layout_map[slot_i] = True
                 temp_idx += 1
         
-        # Save grid
-        output_filename = f"grid_{grid_count:03d}.png"
-        save_path = output_dir / output_filename
-        grid_image.save(save_path)
-        generated_files.append(save_path)
-        print(f"Generated {save_path} with {temp_idx - current_image_idx} images")
+        # Save
+        out_name = f"grid_{grid_count:03d}.png"
+        out_p = output_dir / out_name
+        grid_img.save(out_p)
+        generated_files.append(out_p)
         
-        current_image_idx = temp_idx
+        print(f"Generated {out_p} (Grid {g_rows}x{g_cols})")
+        
+        # If we made ZERO progress (e.g. image too wide for grid 1x1?), force skip to avoid loop
+        if temp_idx == current_idx:
+            print(f"Warning: Could not fit image {image_paths[current_idx]} into grid. Skipping.")
+            current_idx += 1
+        else:
+            current_idx = temp_idx
+            
         grid_count += 1
-
+        
     return generated_files

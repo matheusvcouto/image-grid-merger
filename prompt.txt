@@ -1,1 +1,0 @@
-Linha branca espacosa, quero poder cadefinior o tamanho se é 3x3 ou 4x4 ou 9x9 ou 10x5 ou (automatico com base na quantidade de imagems que eu quero na foto ) e o tamanho da imagem se vai retonrar quadrada como esta ou tamanho A4 e quanto ao funco se branco padrao ou trasnparente
