@@ -1,5 +1,7 @@
 # AGENTS.md - Development Guide for Image Grid Merger
 
+Sempre responda em portuges brasil
+
 ## Overview
 
 This is a Python CLI application that merges multiple images into configurable grids. The project uses `uv` for dependency management and follows modern Python development practices with type hints, comprehensive logging, and security validations.
@@ -7,6 +9,7 @@ This is a Python CLI application that merges multiple images into configurable g
 ## Build/Lint/Test Commands
 
 ### Environment Setup
+
 ```bash
 # Install uv (if not already installed)
 pip install uv
@@ -19,6 +22,7 @@ source .venv/bin/activate
 ```
 
 ### Running the Application
+
 ```bash
 # Basic usage with default 3x3 grid
 uv run src/main.py
@@ -33,11 +37,13 @@ uv run src/main.py --grid 10 --size a4 --padding 20
 ### Testing
 
 **Note:** Testing framework not yet fully configured. Add pytest to dependencies first:
+
 ```bash
 uv add --dev pytest
 ```
 
 Then run tests:
+
 ```bash
 # Run all tests
 uv run pytest
@@ -55,6 +61,7 @@ uv run pytest --cov=src --cov-report=html
 ### Linting & Code Quality
 
 **Note:** Linting tools not yet configured. Recommended setup:
+
 ```bash
 # Add development tools
 uv add --dev ruff black mypy pre-commit
@@ -64,6 +71,7 @@ uv run pre-commit install
 ```
 
 Then use:
+
 ```bash
 # Format code
 uv run black src/ tests/
@@ -82,6 +90,7 @@ uv run pre-commit run --all-files
 ```
 
 ### Building & Publishing
+
 ```bash
 # Build package
 uv build
@@ -93,6 +102,7 @@ uv publish
 ## Code Style Guidelines
 
 ### General Principles
+
 - **Type Safety First**: Use type hints for all function parameters and return values
 - **Documentation**: Every function must have a comprehensive docstring
 - **Security**: Validate all inputs, especially file paths and image data
@@ -100,6 +110,7 @@ uv publish
 - **Error Handling**: Fail fast with clear error messages
 
 ### Imports Organization
+
 ```python
 # Standard library imports (alphabetical)
 import argparse
@@ -117,6 +128,7 @@ from src.utils.logger import setup_logging
 ```
 
 ### Naming Conventions
+
 - **Functions**: `snake_case` (e.g., `validate_image_file`, `process_image`)
 - **Variables**: `snake_case` (e.g., `input_dir`, `bg_color`)
 - **Constants**: `UPPER_SNAKE_CASE` (e.g., `MAX_FILES`, `A4_DIMENSIONS`)
@@ -124,6 +136,7 @@ from src.utils.logger import setup_logging
 - **Modules**: `snake_case` (e.g., `grid.py`, `logger.py`)
 
 ### Type Hints
+
 ```python
 # Use specific types, not generic
 def process_image(
@@ -145,6 +158,7 @@ def setup_logging(log_file: Optional[Path] = None) -> logging.Logger:
 ```
 
 ### Function Documentation
+
 ```python
 def validate_image_file(path: Path) -> bool:
     """
@@ -168,6 +182,7 @@ def validate_image_file(path: Path) -> bool:
 ```
 
 ### Error Handling
+
 ```python
 # Use specific exception types
 try:
@@ -189,6 +204,7 @@ def process_batch(image_paths: List[Path]) -> List[Path]:
 ```
 
 ### Logging
+
 ```python
 # Configure logging at module level
 logger = setup_logging(log_level="INFO", log_file=Path("logs/app.log"))
@@ -201,6 +217,7 @@ logger.error("Failed to process batch: {}", str(e))
 ```
 
 ### Security Best Practices
+
 ```python
 # Validate file paths to prevent directory traversal
 def validate_path(path: Path, base_dir: Path) -> Path:
@@ -232,6 +249,7 @@ def is_valid_image(path: Path) -> bool:
 ```
 
 ### Constants and Configuration
+
 ```python
 # Group related constants together
 # Image processing limits
@@ -251,6 +269,7 @@ MAX_PROCESSING_TIME_SECONDS = 300
 ```
 
 ### File Structure
+
 ```
 src/
 ├── main.py              # CLI entry point
@@ -269,6 +288,7 @@ logs/                    # Application logs
 ```
 
 ### Testing Guidelines
+
 ```python
 # Use descriptive test names
 def test_calculate_optimal_grid_square_container():
@@ -293,12 +313,14 @@ def sample_image(tmp_path):
 ```
 
 ### Performance Considerations
+
 - **Memory Management**: Always use context managers with PIL images
 - **Batch Processing**: Process images in reasonable chunks
 - **Resource Limits**: Validate file sizes and dimensions before processing
 - **Efficient Algorithms**: Use appropriate resampling filters based on use case
 
 ### Git Workflow
+
 - Use feature branches for new functionality
 - Write clear commit messages
 - Include tests with new features

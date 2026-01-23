@@ -9,6 +9,10 @@ logs/*
 !logs/.gitkeep
 *-ignore*
 .DS_Store
+output/*
+input/*
+!output/.gitkeep
+!input/.gitkeep
 # Python-generated files
 __pycache__/
 *.py[oc]
