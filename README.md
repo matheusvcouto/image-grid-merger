@@ -6,7 +6,7 @@ Ferramenta CLI em Python para mesclar múltiplas imagens em grids configuráveis
 
 - **Grids Flexíveis**: Defina linhas x colunas (ex: `3x3`) ou quantidade alvo por página (ex: `10`).
 - **Layout Inteligente**: Imagens "largas" (wide) ocupam automaticamente 2 espaços horizontais.
-- **Formatos de Saída**: Suporte para formato Quadrado (padrão) ou A4 (vertical, ideal para impressão).
+- **Formatos de Saída**: Suporte para formato Quadrado (padrão) ou A4 (vertical/horizontal, ideal para impressão). Saída em múltiplos PNG ou único PDF com múltiplas páginas.
 - **Estilização**: Controle de espaçamento (padding) e cor de fundo (branco ou transparente).
 - **Processamento em Lote**: Se houver muitas imagens, gera múltiplos arquivos de saída automaticamente.
 
