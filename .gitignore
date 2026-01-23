@@ -5,6 +5,8 @@
 *.webp
 *.zip
 .DS_Store
+logs/*
+!logs/.gitkeep
 *-ignore*
 # Python-generated files
 __pycache__/
