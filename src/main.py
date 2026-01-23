@@ -143,6 +143,8 @@ def main():
     parser.add_argument("--size", "-s", type=str, default="square", choices=["square", "a4"], help="Output image size: 'square' or 'a4'.")
     parser.add_argument("--padding", "-p", type=int, default=0, help="Padding between images in pixels. Default 0.")
     parser.add_argument("--bg", "-b", type=str, default="white", choices=["white", "transparent"], help="Background color.")
+    parser.add_argument("--format", "-f", type=str, default="png", choices=["png", "pdf"], help="Output format: 'png' (multiple files) or 'pdf' (single file). Default 'png'.")
+    parser.add_argument("--pdf-orientation", type=str, default="portrait", choices=["portrait", "landscape"], help="PDF page orientation for A4 size: 'portrait' or 'landscape'. Default 'portrait'. Only affects PDF output.")
     
     args = parser.parse_args()
     
@@ -193,7 +195,9 @@ def main():
         target_per_page=target,
         output_size=args.size,
         padding=args.padding,
-        bg_color_str=args.bg
+        bg_color_str=args.bg,
+        output_format=args.format,
+        pdf_orientation=args.pdf_orientation
     )
     
     logger.info(f"Successfully created {len(generated)} grid files in '{output_dir}'.")

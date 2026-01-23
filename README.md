@@ -76,12 +76,41 @@ uv run src/main.py --padding 50
 uv run src/main.py --bg transparent
 ```
 
+**Formato de Saída**
+Gera múltiplos arquivos PNG (padrão) ou um único PDF com múltiplas páginas.
+
+```bash
+# Múltiplos PNG (padrão)
+uv run src/main.py --format png
+
+# Único PDF
+uv run src/main.py --format pdf
+
+# PDF A4 em pé (portrait, padrão)
+uv run src/main.py --format pdf --size a4
+
+# PDF A4 deitado (landscape)
+uv run src/main.py --format pdf --size a4 --pdf-orientation landscape
+```
+
 ### Exemplo Completo
 
 Gerar páginas A4 com aproximadamente 10 fotos cada, fundo branco e espaçamento de 20px:
 
 ```bash
 uv run src/main.py --grid 10 --size a4 --padding 20 --bg white
+```
+
+Gerar um PDF único com páginas quadradas e 5 imagens por página:
+
+```bash
+uv run src/main.py --grid 5 --size square --format pdf
+```
+
+Gerar um PDF A4 landscape com 8 imagens por página:
+
+```bash
+uv run src/main.py --grid 8 --size a4 --format pdf --pdf-orientation landscape
 ```
 
 ## Estrutura do Projeto
