@@ -117,7 +117,9 @@ uv run src/main.py --grid 8 --size a4 --format pdf --pdf-orientation landscape
 
 - `input/`: Pasta para suas imagens de origem.
 - `output/`: Pasta onde os grids gerados serão salvos.
-- `src/main.py`: Script principal.
+- `src/main.py`: Script principal para gerar grids.
+- `src/create_zip.py`: Script para empacotar grids em ZIP sem perdas.
+- `src/utils/`: Utilitários (geração de grids, logging).
 
 ## Exemple
 
@@ -128,3 +130,46 @@ uv run src/main.py --grid 10 --size a4 --padding 20 --bg white
 ```bash
 uv run src/main.py --grid "4x4" --size a4 --padding 10 --bg transparent
 ```
+
+## Empacotar Grids em ZIP
+
+Depois de gerar os grids, você pode empacotá-los em um arquivo ZIP sem perda de qualidade.
+
+### Script de Empacotamento
+
+Use o script `src/create_zip.py` para criar um arquivo ZIP com todos os grids gerados.
+
+```bash
+# Uso básico: empacota todos PNGs de output/ em grids.zip
+uv run python src/create_zip.py
+
+# Nome personalizado para o ZIP
+uv run python src/create_zip.py --output meus_grids.zip
+
+# Incluir PDFs junto com PNGs
+uv run python src/create_zip.py --include-pdf
+
+# Filtrar arquivos por padrão (ex: apenas grid_*.png)
+uv run python src/create_zip.py --pattern "grid_*.png"
+
+# Modo simulação: mostra o que seria empacotado sem criar ZIP
+uv run python src/create_zip.py --dry-run
+
+# Empacotar de outro diretório
+uv run python src/create_zip.py --input output/ --output export.zip
+```
+
+### Opções Disponíveis
+
+- `--input/-i`: Diretório contendo os grids (padrão: `output/`)
+- `--output/-o`: Caminho do ZIP de saída (padrão: `grids.zip`)
+- `--pattern/-p`: Padrão glob para filtrar arquivos (padrão: `*.png`)
+- `--include-pdf`: Incluir arquivos PDF além de PNGs
+- `--dry-run`: Mostra o que seria empacotado sem criar ZIP
+
+### Características
+
+- **Sem perda de qualidade**: Usa `ZIP_STORED` sem compressão
+- **Validação de segurança**: Previne directory traversal
+- **Logging completo**: Logs detalhados em `logs/grid_merger.log`
+- **Type hints**: Código tipado para segurança
